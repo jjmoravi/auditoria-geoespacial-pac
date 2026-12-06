@@ -1,0 +1,37 @@
+# Entorno virtual y cachés de Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Datos: no se versionan (ficheros del FEGA y generaciones sintéticas)
+datos/
+SIGPAC/
+generaciones/
+*.gpkg
+*.gpkg-journal
+*.gpkg-shm
+*.gpkg-wal
+*.zip
+
+# Salidas de las pruebas sin base de datos
+generador/pruebas/datos/
+generador/pruebas/g1/
+generador/pruebas/g2/
+
+# Ficheros auxiliares de QGIS
+*.qgs~
+*.qgz~
+*.qgd
+
+# Variables de entorno, por si acaso
+.env
+*.env
+
+# Sistema y editores
+Thumbs.db
+desktop.ini
+~$*
+.DS_Store
+.vscode/
+.idea/

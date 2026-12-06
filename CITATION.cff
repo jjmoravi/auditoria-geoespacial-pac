@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "Si utiliza este software, cítelo con los datos de este fichero."
+type: software
+title: "Sistema de almacenamiento y análisis geoespacial para auditoría de datos PAC"
+abstract: >-
+  Trabajo de Fin de Estudio del Grado en Ingeniería Informática de la
+  Universidad Internacional de La Rioja (UNIR). Carga la cartografía pública
+  del SIGPAC en Oracle AI Database Free, genera declaraciones y pagos
+  sintéticos de la PAC con anomalías sembradas, los audita en el servidor con
+  una tolerancia parametrizable y presenta las alertas en QGIS.
+authors:
+  - family-names: "Mora Villalón"
+    given-names: "Juan José"
+license: MIT
+repository-code: "https://github.com/jjmoravi/auditoria-geoespacial-pac"
+keywords:
+  - SIGPAC
+  - PAC
+  - Oracle Spatial
+  - auditoría
+  - datos sintéticos
+  - QGIS

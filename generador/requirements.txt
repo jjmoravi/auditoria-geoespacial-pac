@@ -1,0 +1,5 @@
+# Dependencias del generador y del cargador, con las versiones del entorno
+# virtual de desarrollo (Python 3.12.10 en Windows). El contenedor usa las
+# mismas (Dockerfile).
+numpy==2.5.4
+oracledb==26.1.0

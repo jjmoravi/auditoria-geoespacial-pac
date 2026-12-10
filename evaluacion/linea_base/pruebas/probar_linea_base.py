@@ -19,6 +19,9 @@
 
 Necesita duckdb (pip install duckdb). Uso, en la carpeta raíz del repositorio:
     python evaluacion\\linea_base\\pruebas\\probar_linea_base.py
+Segunda versión (10/12/2026): los programas que se prueban escriben en UTF-8
+(PYTHONIOENCODING y PYTHONUTF8), porque en Windows Python escribe en una
+tubería con la página de códigos del sistema y la prueba lee UTF-8.
 Primera versión (10/12/2026).
 """
 import csv
@@ -33,6 +36,8 @@ import duckdb
 CARPETA = Path(__file__).resolve().parents[1]
 CRONOMETRO = CARPETA / "cronometro.py"
 EVALUAR = CARPETA / "evaluar_linea_base.py"
+# En Windows, sin esto, la salida de los procesos hijos llega en cp1252.
+UTF8 = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1")
 
 SUSTITUTO = r'''
 """Sustituto mínimo de python-oracledb sobre DuckDB para probar_linea_base.py."""
@@ -187,7 +192,8 @@ def leer(ruta):
 
 def cronometro(registro, *args, entrada):
     return subprocess.run([sys.executable, str(CRONOMETRO), *args, "--registro", str(registro)],
-                          input=entrada, capture_output=True, text=True, encoding="utf-8")
+                          input=entrada, capture_output=True, text=True, encoding="utf-8",
+                          env=UTF8)
 
 
 def main():
@@ -245,7 +251,7 @@ def main():
         salida = tmp / "salida"
         r = subprocess.run([sys.executable, str(EVALUAR), "tiempos", "--registro", str(registro),
                             "--salida", str(salida)], capture_output=True, text=True,
-                           encoding="utf-8")
+                           encoding="utf-8", env=UTF8)
         comprobar(r.returncode == 0, f"tiempos sin error ({r.stderr.strip()[:200]})")
         res = {(f["flujo"], f["repeticion"]): f for f in leer(salida / "tiempos_resumen.csv")}
         comprobar(res[("linea_base", "1")]["pasos_manuales"] == "25"
@@ -266,7 +272,7 @@ def main():
         for nombre, texto in (("r1", R1), ("r2", R2), ("r3", R3)):
             (lb / nombre).mkdir(parents=True)
             (lb / nombre / "resultados.csv").write_text(texto, encoding="utf-8")
-        entorno = dict(os.environ, PYTHONPATH=str(sust), PRUEBA_DUCKDB=str(base),
+        entorno = dict(UTF8, PYTHONPATH=str(sust), PRUEBA_DUCKDB=str(base),
                        AUD_PWD="x", CARTO_PWD="x")
         r = subprocess.run([sys.executable, str(EVALUAR), "comparar", "--linea-base", str(lb),
                             "--ejecuciones", "501", "502", "503", "--carto",

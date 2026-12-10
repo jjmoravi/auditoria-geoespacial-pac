@@ -1,6 +1,6 @@
 # Protocolo de la línea base (OE6)
 
-**Versión 1, 10/12/2026.** Se escribe antes de ejecutar la línea base, como exige el apartado 3.3.4 de la memoria, y se publica en el repositorio antes de la sesión de medida, de modo que la fecha de su publicación acredita que los pasos se fijaron de antemano.
+**Versión 2, 10/12/2026.** Sustituye a la versión 1, del mismo día, porque la repetición r1 de la línea base tuvo que detenerse. Los cambios y su motivo están en el apartado 11. La versión 1 se escribió antes de ejecutar la línea base, como exige el apartado 3.3.4 de la memoria. Se publicó en el repositorio antes de la sesión de medida (commit `10c4d4e`), de modo que la fecha de su publicación acredita que los pasos se fijaron de antemano. Esta versión se publica antes de repetir r1.
 
 Si durante la ejecución hubiera que cambiar algo, se detiene la sesión, se escribe una versión nueva de este protocolo con el cambio y su motivo, y se repite la repetición afectada. Se conservan las dos versiones y los tiempos de todas las repeticiones, también los de las interrumpidas.
 
@@ -66,15 +66,19 @@ Se hace una vez, antes de la sesión:
 6. En SQL Developer, comprobar que el separador decimal es la coma (Herramientas → Preferencias → Base de datos → NLS), para que la exportación use el mismo formato que Excel. Abrir dos hojas de trabajo:
    - una conectada como DECL, con `evaluacion/linea_base/consulta_lineas.sql`;
    - otra conectada como AUD, con `evaluacion/linea_base/flujo_propuesto.sql`.
-7. En Excel, anotar la versión (Archivo → Cuenta → Acerca de Excel). La configuración regional debe ser la española: coma decimal y punto y coma como separador de listas.
+7. En Excel, anotar la versión (Archivo → Cuenta → Acerca de Excel). La configuración regional debe ser la española: coma decimal y punto y coma como separador de listas. Se comprueba en PowerShell, donde estas dos órdenes deben dar `;` y `,`:
+   ```powershell
+   (Get-Culture).TextInfo.ListSeparator
+   (Get-Culture).NumberFormat.NumberDecimalSeparator
+   ```
 8. En QGIS, anotar la versión y fijar dos opciones en Configuración → Opciones:
-   - en Procesos → General, el filtrado de objetos no válidos en «No filtrar». Ningún paso debe descartar recintos por tener una geometría no válida. En la prueba con QGIS 3.34 (apartado 8), esta opción no cambió el resultado; se fija por precaución;
-   - en Representación, desmarcar la opción que muestra en el mapa las capas nuevas, para no dibujar los 776.712 recintos al cargarlos.
+   - en Procesos → General, «Filtrado de objetos no válidos» en «No filtrar (mejor rendimiento)». Ningún paso debe descartar recintos por tener una geometría no válida. En la prueba con QGIS 3.34 (apartado 8), esta opción no cambió el resultado; se fija por precaución;
+   - en la página «Rendering», que así aparece, sin traducir, en la interfaz española de QGIS 3.44.15, desmarcar «Por omisión, las nuevas capas añadidas al mapa se deben visualizar», para no dibujar los 776.712 recintos al cargarlos.
 9. Abrir dos sesiones de QGIS:
    - una con el proyecto del visor, conectada como VISOR. La contraseña se teclea al abrir el proyecto y no se guarda en él;
    - otra vacía, para la línea base.
 10. Abrir una consola de PowerShell en la carpeta raíz del repositorio para el cronómetro (apartado 7).
-11. Cerrar los demás programas.
+11. Cerrar los demás programas. Si la carpeta de trabajo está sincronizada con la nube (OneDrive u otro servicio), pausar la sincronización durante la sesión y comprobar que los GeoPackage están descargados en el equipo. Así no se suben ni se descargan ficheros mientras se mide.
 
 ## 5. Línea base (se mide)
 
@@ -84,9 +88,9 @@ Cada repetición rN (N = 1, 2 o 3) usa un proyecto nuevo en la segunda sesión d
 
 | Paso | Herramienta | Acción |
 |---|---|---|
-| L1 | SQL Developer (DECL) | Ejecutar `consulta_lineas.sql` (Ctrl+Intro) y exportar el resultado desde la rejilla. Formato CSV, delimitador punto y coma, con encabezado, en UTF-8. Fichero: `rN\lineas.csv`. |
-| L2 | Excel | Abrir `rN\lineas.csv`. |
-| L3 | Excel | Revisar los datos y crear la columna CLAVE (detalle 5.1). |
+| L1 | SQL Developer (DECL) | Ejecutar `consulta_lineas.sql` (Ctrl+Intro) y exportar el resultado desde la rejilla. Formato «delimited», no «csv», que separa siempre con comas. Delimitador punto y coma, cabecera, cierres `"` y codificación UTF8. Fichero: `rN\lineas.csv`. SQL Developer propone otra carpeta y, con este formato, la extensión `.dsv`: se cambian las dos. |
+| L2 | Excel | Abrir `rN\lineas.csv` con doble clic en el Explorador de archivos, para que Excel aplique la configuración regional: punto y coma como separador y coma decimal. |
+| L3 | Excel | Revisar los datos y crear la columna CLAVE con la fórmula del detalle 5.1. |
 | L4 | Excel | Guardar como `rN\lineas_revisadas.csv`, tipo «CSV UTF-8 (delimitado por comas)», y cerrar el libro. |
 | L5 | QGIS | Añadir la capa `recinto` del GeoPackage de `rN`. |
 | L6 | QGIS | Añadir `rN\lineas_revisadas.csv` como texto delimitado (detalle 5.2). |
@@ -114,7 +118,7 @@ Todos los resultados de los algoritmos son capas temporales; solo la exportació
 ### 5.1. Revisión en Excel (L3)
 
 1. La última fila con datos debe ser la 332.878: el encabezado y 332.877 líneas.
-2. SUP_DECLARADA_HA e IMPORTE deben verse como números con coma decimal. Si se ven sin coma o como texto, se anota y se detiene la repetición.
+2. SUP_DECLARADA_HA e IMPORTE deben verse como números con coma decimal. Se anota y se detiene la repetición si se ven sin coma o como texto, o si cada decimal aparece partido en dos columnas.
 3. Las columnas son A CAMPANA, B ID_LINEA, C ID_SOLICITUD, D PROVINCIA, E MUNICIPIO, F AGREGADO, G ZONA, H POLIGONO, I PARCELA, J RECINTO, K GRUPO_DECLARADO, L SUP_DECLARADA_HA y M IMPORTE.
 4. En N1 se escribe `CLAVE`, y en N2 esta fórmula, que se rellena hasta la última fila con doble clic en el controlador de relleno:
    ```
@@ -322,4 +326,27 @@ El apartado 3.3.4 prevé registrar, durante el trabajo ordinario, el número de 
   - Durante las repeticiones no se comparan los recuentos intermedios (apartado 5).
 - **Aprendizaje entre repeticiones.** Se informa del tiempo de cada repetición, no solo de la mediana.
 - **Momento de la medición.** La línea base se ejecuta después de la evaluación del flujo propuesto, y no antes, como preveía el apartado 3.3.6. Los datos son los mismos.
+- **Repetición interrumpida.** La repetición r1 se detuvo en L3 con la versión 1 y se repite entera con la versión 2. Antes, el operador había hecho L1 a L3 una vez, y L1 y L2 otra vez, fuera del cronómetro, para comprobar la exportación de la versión 2. Se informa del intento interrumpido y de sus tiempos, que se conservan en el registro.
 - **Los pasos los define este protocolo.** Otro operador podría usar otras herramientas o resolver un paso de otro modo. El protocolo se publica para que pueda repetirse.
+
+## 11. Versiones
+
+- **Versión 1 (10/12/2026, commit `10c4d4e`).** La publicada antes de la sesión de medida.
+- **Versión 2 (10/12/2026).**
+  - **Motivo.** La repetición r1 se detuvo en L3, a las 19:51, por el punto 2 del detalle 5.1: en Excel, cada número decimal aparecía partido en dos columnas.
+    - L1 pedía el formato CSV con punto y coma. Pero en SQL Developer el formato «csv» separa siempre con comas, con el campo del delimitador desactivado, y no pone los números entre comillas.
+    - Con la coma decimal, cada número quedaba partido por un separador más.
+    - Con ese fichero, el doble clic no separaba las columnas. Por eso se abrió con Datos → De texto/CSV, que tomó la coma como separador.
+  - **Cambios.**
+    - L1: formato «delimited», con punto y coma, y fichero con extensión `.csv` en la carpeta de la repetición.
+    - L2: el fichero se abre con doble clic, para que Excel aplique la configuración regional.
+    - L3: remite a la fórmula del detalle 5.1.
+    - Detalle 5.1, punto 2: también se detiene la repetición si los decimales aparecen partidos.
+    - Apartado 4: el paso 7 comprueba la configuración regional en PowerShell; el paso 8 nombra las opciones de QGIS como aparecen en su interfaz; y el paso 11 pausa la sincronización en la nube de la carpeta de trabajo, si la hay.
+    - Apartado 10: amenaza de la repetición interrumpida.
+    - `pasos_linea_base.csv` y el comentario de `consulta_lineas.sql` dicen lo mismo que L1 a L3; la consulta no cambia.
+  - **Comprobación.** Antes de publicar esta versión, fuera del cronómetro, se exportó con «delimited» y se abrió el fichero con doble clic. Dio trece columnas, con SUP_DECLARADA_HA e IMPORTE como números con coma decimal. El fichero de la comprobación se guarda en `<trabajo>\linea_base\prueba_formato`.
+  - **Intento interrumpido.** Sus tiempos se conservan en el registro, con su sesión. El fichero que exportó no se conservó. La repetición r1 se repite entera con esta versión:
+    ```powershell
+    python evaluacion\linea_base\cronometro.py linea_base 1 --forzar
+    ```

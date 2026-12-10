@@ -1,7 +1,7 @@
 codigo;cuenta;descripcion
-L1;1;SQL Developer (DECL): ejecutar consulta_lineas.sql y exportar el resultado a rN\lineas.csv
-L2;1;Excel: abrir rN\lineas.csv
-L3;1;Excel: revisar los datos y crear la columna CLAVE
+L1;1;SQL Developer (DECL): ejecutar consulta_lineas.sql y exportar el resultado, formato delimited con punto y coma, a rN\lineas.csv
+L2;1;Excel: abrir rN\lineas.csv con doble clic
+L3;1;Excel: revisar los datos y crear la columna CLAVE (fórmula del detalle 5.1)
 L4;1;Excel: guardar como rN\lineas_revisadas.csv (CSV UTF-8) y cerrar el libro
 L5;1;QGIS: añadir la capa recinto del GeoPackage de rN
 L6;1;QGIS: añadir lineas_revisadas.csv como texto delimitado

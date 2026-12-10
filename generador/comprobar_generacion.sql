@@ -4,8 +4,12 @@
 -- SPDX-License-Identifier: MIT
 
 -- =====================================================================
--- comprobar_generacion.sql (segunda versión, 20/11/2026)
--- Cambios frente a la primera: la consulta 1 da columnas estrechas (la
+-- comprobar_generacion.sql (tercera versión, 10/12/2026)
+-- Cambios frente a la segunda: el resultado esperado de la consulta 5
+-- distingue si ya existen las vistas materializadas del visor
+-- (11_aud_visor.sql), que suman 32 restricciones en AUD. Solo cambian
+-- comentarios.
+-- Segunda versión (20/11/2026): la consulta 1 da columnas estrechas (la
 -- primera, en SQL Developer, mostraba cada valor JSON en una columna de
 -- 4.000 caracteres) y las horas en hora de Madrid; consulta 6 nueva,
 -- informativa.
@@ -534,9 +538,12 @@ UNPIVOT INCLUDE NULLS (fallos FOR comprobacion IN (
  ORDER BY comprobacion;
 
 
--- 5. Restricciones tras la carga (criterio (a) del OE2). Esperado: los
---    mismos totales que en prueba_oe2.sql (AUD 36, CARTO 70, DECL 49 y
---    VERDAD 19) y 0 en SIN_VALIDAR.
+-- 5. Restricciones tras la carga (criterio (a) del OE2). Esperado: 0 en
+--    SIN_VALIDAR y, si aún no se han creado las vistas materializadas del
+--    visor, los mismos totales que en prueba_oe2.sql (AUD 36, CARTO 70,
+--    DECL 49 y VERDAD 19). Con ellas, AUD tiene 68: 11_aud_visor.sql
+--    añade las claves primarias de las tres vistas, y el gestor define en
+--    sus columnas 29 restricciones NOT NULL (comprobado el 10/12/2026).
 SELECT CAST(owner AS VARCHAR2(8)) AS owner,
        COUNT(*) AS restricciones,
        SUM(CASE WHEN status = 'ENABLED' AND validated = 'VALIDATED'

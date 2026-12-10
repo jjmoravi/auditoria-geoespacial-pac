@@ -1,0 +1,25 @@
+codigo;cuenta;descripcion
+L1;1;SQL Developer (DECL): ejecutar consulta_lineas.sql y exportar el resultado a rN\lineas.csv
+L2;1;Excel: abrir rN\lineas.csv
+L3;1;Excel: revisar los datos y crear la columna CLAVE
+L4;1;Excel: guardar como rN\lineas_revisadas.csv (CSV UTF-8) y cerrar el libro
+L5;1;QGIS: añadir la capa recinto del GeoPackage de rN
+L6;1;QGIS: añadir lineas_revisadas.csv como texto delimitado
+L7;1;QGIS: campo virtual clave en recinto
+L8;1;QGIS: campo virtual s_ref en recinto
+L9;1;QGIS: Unir atributos por valor de campo
+L10;1;QGIS: campo virtual sd_m2 en Capa unida
+L11;1;QGIS: campo virtual exceso en Capa unida
+L12;1;QGIS: campo virtual t2 en Capa unida
+L13;1;QGIS: campo virtual t4 en Capa unida
+L14;1;QGIS: Agregar por recinto
+L15;1;QGIS: campo virtual t3 en Agregado
+L16;1;QGIS: Refactorizar campos de Objetos no unibles (T1)
+L17;1;QGIS: Extraer por expresión t2 = 1
+L18;1;QGIS: Refactorizar campos (T2)
+L19;1;QGIS: Extraer por expresión t3 = 1
+L20;1;QGIS: Refactorizar campos (T3)
+L21;1;QGIS: Extraer por expresión t4 = 1
+L22;1;QGIS: Refactorizar campos (T4)
+L23;1;QGIS: Combinar capas vectoriales T1 a T4
+L24;1;QGIS: guardar Combinado como rN\resultados.csv

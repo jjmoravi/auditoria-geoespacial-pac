@@ -1,0 +1,3 @@
+codigo;cuenta;descripcion
+P1;1;SQL Developer (AUD): ejecutar flujo_propuesto.sql con F5 y esperar a que termine
+P2;0;QGIS (visor): actualizar el mapa con F5 y esperar a que termine de dibujarse

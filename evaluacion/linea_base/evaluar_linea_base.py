@@ -15,7 +15,11 @@
             la incidencia geométrica de cada recinto con discrepancia y el
             área de su geometría original en EPSG:25830.
   tiempos   Resume el registro de cronometro.py: pasos manuales y tiempo de
-            ciclo de cada repetición, y su mediana y rango por flujo.
+            ciclo de cada repetición, y su mediana y rango por flujo. De cada
+            repetición toma su último intento: la última sesión que empieza
+            por el primer paso del flujo, unida a las que la continúan, que
+            son las reanudadas con --forzar y --pasos desde un paso posterior.
+            Las sesiones anteriores a ese intento se descartan.
 
 Texto canónico: la cabecera TIPO;CAMPANA;ID_LINEA;DN_OID y una línea por
 alerta, con los nulos como cadena vacía, ordenadas por tipo, campaña, línea
@@ -31,6 +35,13 @@ Con --carto, además: $env:CARTO_PWD = Read-Host "Contraseña de CARTO" -MaskInp
 La cadena de conexión se toma de ORA_DSN (por defecto, localhost:1522/FREEPDB1).
 Salidas en evaluacion/resultados/linea_base (opción --salida).
 
+Segunda versión (13/12/2026): tiempos une a cada sesión las que la continúan.
+La primera tomaba solo la última sesión de cada repetición, y daba por
+incompleta una repetición reanudada tras cortar el cronómetro: así ocurrió
+con r1 de la línea base, que se cortó durante L10 y se reanudó desde L10.
+Además, ordena las sesiones por su hora y no por su texto, añade la columna
+sesiones_unidas y escribe el singular cuando corresponde. No cambia ninguna
+medida ni la orden comparar.
 Primera versión (10/12/2026).
 """
 import argparse
@@ -387,6 +398,10 @@ def es(x, decimales=1):
     return s.replace(",", "\x00").replace(".", ",").replace("\x00", ".")
 
 
+def contar(n, singular, plural):
+    return f"{n} {singular if n == 1 else plural}"
+
+
 # ---------------------------------------------------------------------------
 # Órdenes
 # ---------------------------------------------------------------------------
@@ -494,6 +509,24 @@ def orden_comparar(a):
     return 0
 
 
+def intentos(sesiones, primero):
+    """Agrupa en intentos las sesiones de una repetición, ordenadas por su hora.
+
+    sesiones: {sesion: filas del registro}. Una sesión que no empieza por el
+    primer paso del flujo continúa el intento anterior: es una reanudación con
+    --forzar y --pasos desde un paso posterior. Cualquier otra empieza un
+    intento nuevo. Sin primer paso conocido (modo libre), cada sesión es un
+    intento."""
+    lista = []
+    for sesion in sorted(sesiones, key=datetime.fromisoformat):
+        inicial = min(sesiones[sesion], key=lambda x: int(x["orden"]))["paso"]
+        if lista and primero is not None and inicial != primero:
+            lista[-1].append(sesion)
+        else:
+            lista.append([sesion])
+    return lista
+
+
 def orden_tiempos(a):
     ruta = Path(a.registro)
     if not ruta.exists():
@@ -505,24 +538,26 @@ def orden_tiempos(a):
                            ("propuesto", "pasos_propuesto.csv")):
         with open(CARPETA / fichero, encoding="utf-8", newline="") as f:
             pasos_flujo[flujo] = [p["codigo"] for p in csv.DictReader(f, delimiter=";")]
-    grupos = defaultdict(list)
+    grupos = defaultdict(lambda: defaultdict(list))
     for fila in filas:
-        grupos[(fila["flujo"], int(fila["repeticion"]), fila["sesion"])].append(fila)
-    ultima = {}
-    for (flujo, rep, sesion) in grupos:
-        if (flujo, rep) not in ultima or sesion > ultima[(flujo, rep)]:
-            ultima[(flujo, rep)] = sesion
+        grupos[(fila["flujo"], int(fila["repeticion"]))][fila["sesion"]].append(fila)
     resumen_filas = []
-    for (flujo, rep), sesion in sorted(ultima.items()):
-        g = grupos[(flujo, rep, sesion)]
+    for (flujo, rep) in sorted(grupos):
+        sesiones = grupos[(flujo, rep)]
+        pasos = pasos_flujo.get(flujo)
+        lista = intentos(sesiones, pasos[0] if pasos else None)
+        ultimo = lista[-1]
+        g = [x for s in ultimo for x in sesiones[s]]
         inicio = min(datetime.fromisoformat(x["inicio"]) for x in g)
         fin = max(datetime.fromisoformat(x["fin"]) for x in g)
-        hechos = {x["paso"] for x in g if x["resultado"] == "hecho"}
-        completa = (all(p in hechos for p in pasos_flujo[flujo]) if flujo in pasos_flujo
-                    else bool(hechos))
-        sesiones = sum(1 for (f2, r2, _) in grupos if (f2, r2) == (flujo, rep))
+        hechos = Counter(x["paso"] for x in g if x["resultado"] == "hecho")
+        completa = all(p in hechos for p in pasos) if pasos else bool(hechos)
+        dobles = [p for p in (pasos or []) if hechos[p] > 1]
+        if dobles:
+            print(f"Aviso: {flujo} {rep}: pasos hechos en más de una de las sesiones unidas: "
+                  + ", ".join(dobles), file=sys.stderr)
         resumen_filas.append({
-            "flujo": flujo, "repeticion": rep, "sesion": sesion,
+            "flujo": flujo, "repeticion": rep, "sesion": ultimo[0],
             "completa": "SI" if completa else "NO",
             "pasos_manuales": sum(int(x["cuenta"]) for x in g),
             "repetidos": sum(1 for x in g if x["resultado"] == "repetido"),
@@ -530,22 +565,31 @@ def orden_tiempos(a):
             "suma_pasos_s": Decimal(str(round(sum(float(x["segundos"]) for x in g), 3))),
             "inicio": inicio.isoformat(timespec="milliseconds"),
             "fin": fin.isoformat(timespec="milliseconds"),
-            "sesiones_anteriores": sesiones - 1})
+            "sesiones_unidas": len(ultimo),
+            "sesiones_anteriores": sum(len(i) for i in lista[:-1])})
     salida = Path(a.salida)
     salida.mkdir(parents=True, exist_ok=True)
     escribir_csv(salida / "tiempos_resumen.csv",
                  ("flujo", "repeticion", "sesion", "completa", "pasos_manuales", "repetidos",
-                  "ciclo_s", "suma_pasos_s", "inicio", "fin", "sesiones_anteriores"),
+                  "ciclo_s", "suma_pasos_s", "inicio", "fin", "sesiones_unidas",
+                  "sesiones_anteriores"),
                  resumen_filas)
     for flujo in sorted({x["flujo"] for x in resumen_filas}):
         g = [x for x in resumen_filas if x["flujo"] == flujo]
         print(f"{flujo}:")
         for x in g:
-            print(f"  repetición {x['repeticion']}: {x['pasos_manuales']} pasos manuales"
-                  f" ({x['repetidos']} repetidos), ciclo {es(float(x['ciclo_s']))} s"
+            notas = []
+            if x["sesiones_unidas"] > 1:
+                notas.append(f"{x['sesiones_unidas']} sesiones unidas")
+            if x["sesiones_anteriores"]:
+                notas.append(contar(x["sesiones_anteriores"], "sesión anterior descartada",
+                                    "sesiones anteriores descartadas"))
+            print(f"  repetición {x['repeticion']}: "
+                  f"{contar(x['pasos_manuales'], 'paso manual', 'pasos manuales')}"
+                  f" ({contar(x['repetidos'], 'repetido', 'repetidos')}),"
+                  f" ciclo {es(float(x['ciclo_s']))} s"
                   + ("" if x["completa"] == "SI" else ", INCOMPLETA")
-                  + (f" [{x['sesiones_anteriores']} sesiones anteriores descartadas]"
-                     if x["sesiones_anteriores"] else ""))
+                  + (f" [{'; '.join(notas)}]" if notas else ""))
         completas = [x for x in g if x["completa"] == "SI"]
         if completas:
             ciclos = [float(x["ciclo_s"]) for x in completas]

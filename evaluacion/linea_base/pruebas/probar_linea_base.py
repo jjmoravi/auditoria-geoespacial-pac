@@ -7,8 +7,10 @@
 
   - cronometro.py, con la entrada simulada: un paso repetido por un error,
     una nota, el flujo propuesto, el modo libre, una repetición duplicada y
-    una interrupción.
-  - evaluar_linea_base.py tiempos, sobre ese registro.
+    una interrupción; además, una repetición cortada y reanudada con --forzar
+    y --pasos, y otra cortada y repetida desde el principio.
+  - evaluar_linea_base.py tiempos, sobre ese registro: une la sesión
+    reanudada a la cortada y descarta el intento cortado que se repitió.
   - evaluar_linea_base.py comparar, con un sustituto de python-oracledb sobre
     DuckDB y los datos ficticios de probar_pasos_qgis.py: once recintos, uno
     de ellos con una geometría que se corta a sí misma, y dieciséis líneas
@@ -19,6 +21,8 @@
 
 Necesita duckdb (pip install duckdb). Uso, en la carpeta raíz del repositorio:
     python evaluacion\\linea_base\\pruebas\\probar_linea_base.py
+Tercera versión (13/12/2026): prueba la reanudación de una repetición cortada,
+para la segunda versión de evaluar_linea_base.py.
 Segunda versión (10/12/2026): los programas que se prueban escriben en UTF-8
 (PYTHONIOENCODING y PYTHONUTF8), porque en Windows Python escribe en una
 tubería con la página de códigos del sistema y la prueba lee UTF-8.
@@ -247,6 +251,28 @@ def main():
                    ("3", "hecho", "")],
                   "modo libre: pasos numerados, sin descripción, con un repetido")
 
+        # Repetición 2: el cronómetro se corta tras L3 y se reanuda desde L4.
+        r = cronometro(registro, "linea_base", "2", entrada="\n" * 6)
+        r2 = [f for f in leer(registro) if f["flujo"] == "linea_base" and f["repeticion"] == "2"]
+        comprobar(r.returncode == 2 and [f["paso"] for f in r2] == ["L1", "L2", "L3"],
+                  "línea base r2 cortada tras L3: tres pasos registrados")
+        with open(CARPETA / "pasos_linea_base.csv", encoding="utf-8", newline="") as f:
+            lista = list(csv.DictReader(f, delimiter=";"))
+        desde_l4 = tmp / "pasos_desde_L4.csv"
+        with open(desde_l4, "w", encoding="utf-8", newline="") as f:
+            w = csv.writer(f, delimiter=";", lineterminator="\n")
+            w.writerow(("codigo", "cuenta", "descripcion"))
+            for fila in lista[3:]:
+                w.writerow((fila["codigo"], fila["cuenta"], fila["descripcion"]))
+        r = cronometro(registro, "linea_base", "2", "--forzar", "--pasos", str(desde_l4),
+                       entrada="\n" * 42)
+        comprobar(r.returncode == 0, "línea base r2 reanudada desde L4 con --forzar y --pasos")
+        # Repetición 3: un intento cortado tras L2 y otro entero, desde L1.
+        r = cronometro(registro, "linea_base", "3", entrada="\n" * 4)
+        comprobar(r.returncode == 2, "línea base r3: primer intento cortado tras L2")
+        r = cronometro(registro, "linea_base", "3", "--forzar", entrada="\n" * 48)
+        comprobar(r.returncode == 0, "línea base r3 repetida entera con --forzar")
+
         print("evaluar_linea_base.py tiempos")
         salida = tmp / "salida"
         r = subprocess.run([sys.executable, str(EVALUAR), "tiempos", "--registro", str(registro),
@@ -261,6 +287,23 @@ def main():
         comprobar(res[("propuesto", "1")]["pasos_manuales"] == "1", "propuesto r1: 1 paso manual")
         comprobar(res[("real", "1")]["pasos_manuales"] == "4", "análisis real 1: 4 pasos manuales")
         comprobar(all(float(f["ciclo_s"]) >= 0 for f in res.values()), "ciclos no negativos")
+        x = res[("linea_base", "2")]
+        comprobar((x["completa"], x["pasos_manuales"], x["sesiones_unidas"],
+                   x["sesiones_anteriores"]) == ("SI", "24", "2", "0"),
+                  "línea base r2: la sesión reanudada se une a la cortada (completa, 24 pasos)")
+        filas_r2 = [f for f in leer(registro) if f["flujo"] == "linea_base" and f["repeticion"] == "2"]
+        primera = min(f["sesion"] for f in filas_r2)
+        comprobar(x["sesion"] == primera
+                  and x["inicio"] == min(f["inicio"] for f in filas_r2 if f["sesion"] == primera)
+                  and x["fin"] == max(f["fin"] for f in filas_r2),
+                  "línea base r2: el ciclo va del primer paso de la sesión cortada al último de la reanudada")
+        y = res[("linea_base", "3")]
+        comprobar((y["completa"], y["pasos_manuales"], y["sesiones_unidas"],
+                   y["sesiones_anteriores"]) == ("SI", "24", "1", "1"),
+                  "línea base r3: el intento cortado se descarta (24 pasos, 1 sesión anterior)")
+        comprobar("[2 sesiones unidas]" in r.stdout and "[1 sesión anterior descartada]" in r.stdout
+                  and "1 paso manual (0 repetidos)" in r.stdout and "(1 repetido)" in r.stdout,
+                  "tiempos informa de las sesiones unidas y descartadas, con el singular")
 
         print("evaluar_linea_base.py comparar")
         base = tmp / "prueba.duckdb"

@@ -32,9 +32,13 @@ Registro: evaluacion/resultados/linea_base/tiempos.csv (opción --registro),
 con punto y coma, punto decimal, UTF-8 y fin de línea LF. Las horas son
 locales, en ISO 8601 con su desplazamiento; la duración de cada paso se mide
 con un reloj monótono. Una repetición ya registrada no se vuelve a registrar
-salvo con --forzar; entonces se distingue por la columna «sesion», y el
-resumen usa la última sesión.
+salvo con --forzar; entonces se distingue por la columna «sesion». El
+resumen (evaluar_linea_base.py tiempos) usa la última sesión que empieza por
+el primer paso del flujo, unida a las que la continúan: las reanudadas con
+--forzar y --pasos desde un paso posterior, tras un corte.
 
+Segunda versión (13/12/2026): solo cambia este comentario, por la segunda
+versión de evaluar_linea_base.py.
 Primera versión (10/12/2026).
 """
 import argparse
